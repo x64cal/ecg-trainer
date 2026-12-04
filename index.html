@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ECG Rhythm Trainer</title>
+<meta name="description" content="Practice reading ECG rhythm strips. Generated strips, multiple-choice ID, and the tells for each rhythm. A free study tool for EMT and nursing students.">
+<meta name="theme-color" content="#0b1016">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%230b1016'/%3E%3Cpath d='M2 13h5l2-6 3 10 2-5h8' fill='none' stroke='%234fe3cf' stroke-width='1.6' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#0a1016; --panel:#111c24; --panel2:#15242e; --line:#223542;
+    --ink:#e8f1f4; --dim:#8aa0ab; --cyan:#4fe3cf; --lime:#9bec5a; --amber:#f5b445; --red:#ff5a4d;
+    --disp:"Space Grotesk",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;min-width:0}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--disp);
+    background-image:radial-gradient(circle at 50% -10%,rgba(79,227,207,.07),transparent 55%);min-height:100vh}
+  .wrap{max-width:860px;margin:0 auto;padding:clamp(16px,4vw,32px) clamp(14px,4vw,28px) 80px}
+  header.top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+  h1{font-size:clamp(1.5rem,4vw,2rem);font-weight:600;letter-spacing:-.02em;margin:0;display:flex;align-items:center;gap:10px}
+  h1 svg{width:30px;height:30px;color:var(--cyan)}
+  .seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);padding:3px;border-radius:10px;gap:3px}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--dim);font:600 .85rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:8px 14px;border-radius:7px;cursor:pointer}
+  .seg button[aria-pressed=true]{background:var(--cyan);color:#04120f}
+  .scoreline{display:flex;gap:18px;font-family:var(--mono);font-size:.85rem;color:var(--dim);margin-bottom:14px;flex-wrap:wrap}
+  .scoreline b{color:var(--cyan);font-weight:600}
+  .strip{background:#fff;border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 50px -24px rgba(0,0,0,.7)}
+  .strip svg{display:block;width:100%;height:auto}
+  .striplabel{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-family:var(--mono);font-size:.78rem;color:var(--dim);background:var(--panel);border-top:1px solid var(--line)}
+  .striplabel b{color:var(--ink);font-weight:500}
+  .q{margin:22px 0 12px;font-size:1.15rem;font-weight:600}
+  .opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  @media(max-width:520px){.opts{grid-template-columns:1fr}}
+  .opt{appearance:none;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 1rem var(--disp);padding:15px 16px;border-radius:12px;cursor:pointer;transition:border-color .15s,background .15s}
+  .opt:hover:not(:disabled){border-color:var(--cyan)}
+  .opt:disabled{cursor:default}
+  .opt.correct{border-color:var(--lime);background:rgba(155,236,90,.12);color:var(--lime)}
+  .opt.wrong{border-color:var(--red);background:rgba(255,90,77,.12);color:var(--red)}
+  .opt.dim{opacity:.5}
+  .verdict{margin-top:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+  .verdict-h{padding:14px 18px;font-weight:600;font-size:1.05rem;display:flex;align-items:center;gap:10px}
+  .verdict.good .verdict-h{color:var(--lime)}
+  .verdict.bad .verdict-h{color:var(--red)}
+  .verdict-b{padding:0 18px 18px}
+  .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:14px}
+  @media(max-width:520px){.facts{grid-template-columns:1fr}}
+  .fact{background:var(--panel2);padding:10px 14px}
+  .fact dt{font-family:var(--mono);font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 2px}
+  .fact dd{margin:0;font-size:.95rem}
+  .note{font-size:.95rem;color:var(--ink)}
+  .note b{color:var(--cyan)}
+  .next{appearance:none;border:0;background:var(--cyan);color:#04120f;font:700 1rem var(--disp);padding:14px 22px;border-radius:12px;cursor:pointer;margin-top:16px}
+  .next:active{transform:translateY(1px)}
+  .reflist{display:flex;flex-direction:column;gap:20px}
+  .refcard{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--panel)}
+  .refcard h2{font-size:1.15rem;margin:0;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:600}
+  .refcard h2 small{font-family:var(--mono);font-size:.72rem;color:var(--dim);font-weight:500;margin-left:8px}
+  .refbody{padding:16px 18px}
+  footer{margin-top:40px;text-align:center;font-family:var(--mono);font-size:.78rem;color:var(--dim);line-height:1.7}
+  footer a{color:var(--cyan)}
+  .disclaimer{margin-top:10px;font-family:var(--mono);font-size:.72rem;color:var(--dim)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 13h5l2-6 3 10 2-5h8"/></svg>ECG Rhythm Trainer</h1>
+    <div class="seg" role="tablist">
+      <button type="button" id="m-quiz" aria-pressed="true">Quiz</button>
+      <button type="button" id="m-ref" aria-pressed="false">Reference</button>
+    </div>
+  </header>
+
+  <section id="quiz">
+    <div class="scoreline">
+      <span>Score <b id="sc-right">0</b>/<span id="sc-total">0</span></span>
+      <span>Streak <b id="sc-streak">0</b></span>
+      <span id="sc-pct"></span>
+    </div>
+    <div class="strip"><div id="q-strip"></div><div class="striplabel"><span>II</span><span><b>25 mm/s</b> · 10 mm/mV</span></div></div>
+    <p class="q">Which rhythm is this?</p>
+    <div class="opts" id="q-opts"></div>
+    <div id="q-verdict"></div>
+  </section>
+
+  <section id="reference" hidden>
+    <p class="scoreline" style="margin-bottom:18px">Every rhythm in the trainer, with the strip and what to look for.</p>
+    <div class="reflist" id="ref-list"></div>
+  </section>
+
+  <footer>
+    <div>A free study tool. Open source, works offline, nothing is tracked.</div>
+    <div class="disclaimer">For learning only. Real rhythm interpretation happens on a real monitor with a real patient. Not for clinical use.</div>
+  </footer>
+</div>
+
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const DUR = 5.0, N = 1100, MIDY = 150, AMP = 74, H = 260, W = 1000;
+
+  // --- rhythm library ---
+  // baseline: p-wave handled in the complex; special baselines set via `base`
+  const RHYTHMS = {
+    nsr:     { name: "Normal sinus rhythm", rate: 72,  jitter: .02, p: true,  qrs: "narrow",
+               facts: ["60–100 bpm","Regular","Upright before every QRS","Normal (0.12–0.20s)","Narrow (< 0.12s)"],
+               note: "The baseline. A P wave before every QRS, every QRS after a P, steady rate between 60 and 100. Everything else is measured against this." },
+    brady:   { name: "Sinus bradycardia", rate: 44,  jitter: .02, p: true,  qrs: "narrow",
+               facts: ["< 60 bpm","Regular","Upright before every QRS","Normal","Narrow"],
+               note: "Looks exactly like NSR, just slow. Under 60 bpm. Normal in fit people and in sleep; a problem when it drops cardiac output and the patient feels it." },
+    tach:    { name: "Sinus tachycardia", rate: 118, jitter: .02, p: true,  qrs: "narrow",
+               facts: ["100–150 bpm","Regular","Upright, may merge with T","Normal","Narrow"],
+               note: "NSR sped up, usually 100 to ~150. It has a cause: pain, fever, fear, blood loss, dehydration. You treat the cause, not the number." },
+    svt:     { name: "SVT", rate: 190, jitter: .01, p: false, qrs: "narrow",
+               facts: ["150–250 bpm","Regular","Hidden in the T wave","Not measurable","Narrow"],
+               note: "Narrow and <b>fast</b>, often too fast to see P waves at all. Regular. The narrow QRS tells you it starts above the ventricles. Vagal maneuvers or adenosine are the usual first moves." },
+    afib:    { name: "Atrial fibrillation", rate: 95, jitter: .55, p: false, qrs: "narrow", base: "fib",
+               facts: ["Varies","Irregularly irregular","None, wavy baseline","None","Narrow"],
+               note: "The classic <b>irregularly irregular</b> rhythm with no real P waves, just a fibrillating baseline. If the R to R spacing has no pattern at all and you can't find P waves, think a-fib." },
+    aflutter:{ name: "Atrial flutter", rate: 150, jitter: .02, p: false, qrs: "narrow", base: "flutter",
+               facts: ["Atrial ~300, ventricular often 150","Usually regular","Sawtooth flutter waves","None","Narrow"],
+               note: "<b>Sawtooth</b> flutter waves marching across the baseline, often with 2:1 conduction giving a ventricular rate right around 150. The teeth are the giveaway." },
+    vtach:   { name: "Ventricular tachycardia", rate: 170, jitter: .02, p: false, qrs: "wide",
+               facts: ["100–250 bpm","Regular","None","None","Wide (> 0.12s), bizarre"],
+               note: "Wide, fast, regular, and <b>dangerous</b>. Broad bizarre QRS complexes with no P waves. A patient in V-tach can crash fast; with no pulse it's treated like V-fib." },
+    vfib:    { name: "Ventricular fibrillation", rate: 0, jitter: 0, p: false, qrs: "none", base: "vfib",
+               facts: ["No organized rate","Chaotic","None","None","No real QRS"],
+               note: "Chaotic squiggle with <b>no organized complexes</b>. The heart is quivering, not pumping. This is a shockable arrest rhythm: CPR and defibrillate." },
+    asystole:{ name: "Asystole", rate: 0, jitter: 0, p: false, qrs: "none", base: "flat",
+               facts: ["0","None","None","None","None"],
+               note: "A flat line. No electrical activity. <b>Not shockable</b>: CPR and epinephrine, and confirm it in a second lead because a loose lead looks the same." }
+  };
+  const KEYS = Object.keys(RHYTHMS);
+
+  // --- waveform generation ---
+  const gauss = (x, mu, s) => Math.exp(-((x - mu) ** 2) / (2 * s * s));
+  function complex(dt, cfg){
+    if (cfg.qrs === "none") return 0;
+    let y = 0;
+    if (cfg.p) y += 0.14 * gauss(dt, -0.17, 0.022);
+    if (cfg.qrs === "narrow") {
+      y += -0.06 * gauss(dt, -0.025, 0.007);
+      y += 1.00 * gauss(dt, 0, 0.009);
+      y += -0.22 * gauss(dt, 0.028, 0.009);
+      y += 0.26 * gauss(dt, 0.20, 0.038);
+    } else { // wide / VT
+      y += 1.00 * gauss(dt, 0, 0.045);
+      y += -0.60 * gauss(dt, 0.11, 0.055);
+    }
+    return y;
+  }
+  function beatTimes(cfg){
+    if (!cfg.rate) return [];
+    const base = 60 / cfg.rate, out = []; let t = 0.2 + Math.random() * base;
+    while (t < DUR + 0.3) { out.push(t); t += base * (1 + (Math.random() - 0.5) * 2 * cfg.jitter); }
+    return out;
+  }
+  function baseline(t, cfg, noise){
+    if (cfg.base === "flutter") { const f = (t * 5) % 1; return 0.16 * (f - 0.5) * 2 * 0.5; }
+    if (cfg.base === "fib") return 0.035 * noise(t);
+    if (cfg.base === "flat") return 0.012 * noise(t);
+    if (cfg.base === "vfib") {
+      return 0.42 * Math.sin(2 * Math.PI * 4.5 * t + noise(t) * 3) + 0.22 * Math.sin(2 * Math.PI * 7.5 * t + 1.3) + 0.12 * noise(t * 2);
+    }
+    return 0.012 * noise(t); // tiny wander
+  }
+  function makeNoise(){
+    // smooth-ish pseudo noise from random control points
+    const pts = []; for (let i = 0; i <= 60; i++) pts.push(Math.random() * 2 - 1);
+    return t => { const x = Math.max(0, Math.min(59.999, t / DUR * 60)); const i = Math.floor(x), f = x - i; return pts[i] * (1 - f) + pts[i + 1] * f; };
+  }
+  function generate(key){
+    const cfg = RHYTHMS[key], noise = makeNoise(), beats = beatTimes(cfg);
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1) * DUR;
+      let y = baseline(t, cfg, noise);
+      for (const b of beats) { const dt = t - b; if (dt > -0.3 && dt < 0.45) y += complex(dt, cfg); }
+      pts.push(y);
+    }
+    return pts;
+  }
+  function stripSVG(key){
+    const pts = generate(key);
+    let d = "";
+    for (let i = 0; i < N; i++) { const x = i / (N - 1) * W; const y = MIDY - pts[i] * AMP; d += (i ? "L" : "M") + x.toFixed(1) + "," + y.toFixed(1); }
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="ECG rhythm strip">
+      <defs>
+        <pattern id="sm" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="#f6c9cf" stroke-width="0.5"/></pattern>
+        <pattern id="bg" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="url(#sm)"/><path d="M40 0H0V40" fill="none" stroke="#ef9aa6" stroke-width="1.1"/></pattern>
+      </defs>
+      <rect width="${W}" height="${H}" fill="#fff"/>
+      <rect width="${W}" height="${H}" fill="url(#bg)"/>
+      <path d="${d}" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    </svg>`;
+  }
+
+  // --- quiz ---
+  let answer = null, answered = false, right = 0, total = 0, streak = 0;
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function newQuestion(){
+    answered = false; answer = KEYS[Math.floor(Math.random() * KEYS.length)];
+    $("q-strip").innerHTML = stripSVG(answer);
+    const opts = shuffle([answer, ...shuffle(KEYS.filter(k => k !== answer)).slice(0, 3)]);
+    $("q-opts").innerHTML = opts.map(k => `<button type="button" class="opt" data-k="${k}">${RHYTHMS[k].name}</button>`).join("");
+    $("q-verdict").innerHTML = "";
+  }
+  $("q-opts").addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b || answered) return;
+    answered = true; total++;
+    const pick = b.dataset.k, ok = pick === answer;
+    if (ok) { right++; streak++; } else streak = 0;
+    document.querySelectorAll(".opt").forEach(o => {
+      o.disabled = true;
+      if (o.dataset.k === answer) o.classList.add("correct");
+      else if (o.dataset.k === pick) o.classList.add("wrong");
+      else o.classList.add("dim");
+    });
+    $("sc-right").textContent = right; $("sc-total").textContent = total; $("sc-streak").textContent = streak;
+    $("sc-pct").textContent = total ? Math.round(right / total * 100) + "%" : "";
+    const c = RHYTHMS[answer], L = ["Rate","Rhythm","P waves","PR","QRS"];
+    $("q-verdict").innerHTML = `<div class="verdict ${ok ? "good" : "bad"}">
+      <div class="verdict-h">${ok ? "✓ Correct" : "✗ Not quite"} · ${c.name}</div>
+      <div class="verdict-b">
+        <dl class="facts">${c.facts.map((f, i) => `<div class="fact"><dt>${L[i]}</dt><dd>${f}</dd></div>`).join("")}</dl>
+        <p class="note">${c.note}</p>
+        <button type="button" class="next" id="q-next">Next strip →</button>
+      </div></div>`;
+    $("q-next").addEventListener("click", newQuestion);
+    $("q-next").focus();
+  });
+
+  // --- reference ---
+  function buildReference(){
+    const L = ["Rate","Rhythm","P waves","PR","QRS"];
+    $("ref-list").innerHTML = KEYS.map(k => {
+      const c = RHYTHMS[k];
+      return `<div class="refcard"><h2>${c.name}</h2>
+        <div class="strip" style="border:0;border-radius:0;box-shadow:none">${stripSVG(k)}</div>
+        <div class="refbody">
+          <dl class="facts">${c.facts.map((f, i) => `<div class="fact"><dt>${L[i]}</dt><dd>${f}</dd></div>`).join("")}</dl>
+          <p class="note" style="margin:14px 0 0">${c.note}</p>
+        </div></div>`;
+    }).join("");
+  }
+
+  // --- mode switch ---
+  let refBuilt = false;
+  function setMode(mode){
+    const quiz = mode === "quiz";
+    $("m-quiz").setAttribute("aria-pressed", String(quiz));
+    $("m-ref").setAttribute("aria-pressed", String(!quiz));
+    $("quiz").hidden = !quiz; $("reference").hidden = quiz;
+    if (!quiz && !refBuilt) { buildReference(); refBuilt = true; }
+    window.scrollTo(0, 0);
+  }
+  $("m-quiz").addEventListener("click", () => setMode("quiz"));
+  $("m-ref").addEventListener("click", () => setMode("ref"));
+
+  newQuestion();
+}
+</script>
+</body>
+</html>
