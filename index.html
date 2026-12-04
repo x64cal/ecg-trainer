@@ -198,12 +198,81 @@
     </svg>`;
   }
 
+  // --- live rolling strip (monitor style) ---
+  const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const TWIN = 3.8, GAP = 26;
+  let anim = null, rafId = 0, qTrace = null, qCursor = null;
+  function mkNoise(seed){
+    const h = n => { const x = Math.sin(n * 127.1 + seed * 7.13) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+    return t => { const x = t * 22, i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return h(i) * (1 - u) + h(i + 1) * u; };
+  }
+  function ensureBeats(upTo){
+    const cfg = anim.cfg; if (!cfg.rate) return;
+    const base = 60 / cfg.rate;
+    if (anim.beats.length === 0 && anim.horizon === 0) anim.horizon = 0.4 + Math.random() * base * 0.3;
+    while (anim.horizon < upTo) { anim.beats.push(anim.horizon); anim.horizon += base * (1 + (Math.random() - 0.5) * 2 * cfg.jitter); }
+  }
+  function baseAt(t){
+    const cfg = anim.cfg, nz = anim.noise;
+    if (cfg.base === "flutter") return 0.17 * (((t * 5) % 1) - 0.5);
+    if (cfg.base === "fib") return 0.04 * nz(t);
+    if (cfg.base === "flat") return 0.012 * nz(t);
+    if (cfg.base === "vfib") return 0.40 * Math.sin(2 * Math.PI * 4.8 * t) + 0.22 * Math.sin(2 * Math.PI * 8.1 * t + 1.2) + 0.16 * nz(t * 1.4);
+    return 0.012 * nz(t);
+  }
+  function sampleAt(t){
+    ensureBeats(t + 0.6);
+    let y = baseAt(t);
+    const bs = anim.beats;
+    for (let i = bs.length - 1; i >= 0; i--) { const dt = t - bs[i]; if (dt > 0.45) break; if (dt > -0.3) y += complex(dt, anim.cfg); }
+    return y;
+  }
+  function stripShell(){
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Live ECG rhythm strip">
+      <defs>
+        <pattern id="sm" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M8 0H0V8" fill="none" stroke="#f6c9cf" stroke-width="0.5"/></pattern>
+        <pattern id="bg" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="url(#sm)"/><path d="M40 0H0V40" fill="none" stroke="#ef9aa6" stroke-width="1.1"/></pattern>
+      </defs>
+      <rect width="${W}" height="${H}" fill="#fff"/>
+      <rect width="${W}" height="${H}" fill="url(#bg)"/>
+      <path id="q-trace" fill="none" stroke="#111" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <line id="q-cursor" x1="0" y1="6" x2="0" y2="${H - 6}" stroke="#e4002b" stroke-width="2.5" opacity=".5"/>
+    </svg>`;
+  }
+  function renderQuizStrip(key){
+    if (REDUCE) { $("q-strip").innerHTML = stripSVG(key); anim = null; return; }
+    $("q-strip").innerHTML = stripShell();
+    qTrace = document.getElementById("q-trace"); qCursor = document.getElementById("q-cursor");
+    anim = { cfg: RHYTHMS[key], beats: [], horizon: 0, noise: mkNoise(Math.random() * 997 + 1), ys: new Array(W).fill(NaN), writeCol: 0, colTime: 0, last: 0, acc: 0 };
+    if (!rafId) rafId = requestAnimationFrame(tick);
+  }
+  function tick(ts){
+    rafId = 0;
+    if (!anim) return;
+    if (!anim.last) anim.last = ts;
+    let dt = (ts - anim.last) / 1000; anim.last = ts; if (dt > 0.1) dt = 0.1;
+    const dtPerCol = TWIN / W;
+    anim.acc += dt;
+    let cols = Math.floor(anim.acc / dtPerCol); if (cols > W) cols = W; anim.acc -= cols * dtPerCol;
+    for (let k = 0; k < cols; k++) {
+      anim.colTime += dtPerCol;
+      anim.writeCol = (anim.writeCol + 1) % W;
+      anim.ys[anim.writeCol] = sampleAt(anim.colTime);
+      for (let g = 1; g <= GAP; g++) anim.ys[(anim.writeCol + g) % W] = NaN;
+    }
+    let d = "", pen = false;
+    for (let c = 0; c < W; c++) { const v = anim.ys[c]; if (v == null || Number.isNaN(v)) { pen = false; continue; } const y = MIDY - v * AMP; d += (pen ? "L" : "M") + c + "," + y.toFixed(1); pen = true; }
+    qTrace.setAttribute("d", d);
+    qCursor.setAttribute("transform", "translate(" + anim.writeCol + ",0)");
+    rafId = requestAnimationFrame(tick);
+  }
+
   // --- quiz ---
   let answer = null, answered = false, right = 0, total = 0, streak = 0;
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function newQuestion(){
     answered = false; answer = KEYS[Math.floor(Math.random() * KEYS.length)];
-    $("q-strip").innerHTML = stripSVG(answer);
+    renderQuizStrip(answer);
     const opts = shuffle([answer, ...shuffle(KEYS.filter(k => k !== answer)).slice(0, 3)]);
     $("q-opts").innerHTML = opts.map(k => `<button type="button" class="opt" data-k="${k}">${RHYTHMS[k].name}</button>`).join("");
     $("q-verdict").innerHTML = "";
