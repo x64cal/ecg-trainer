@@ -405,5 +405,47 @@
 }
 </script>
 <script>if("serviceWorker" in navigator){addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+<style>
+#a2hs{position:fixed;right:16px;bottom:16px;z-index:50;display:none;align-items:center;gap:8px;border:0;border-radius:999px;background:var(--cyan,#4fe3cf);color:#04120f;font:700 .92rem var(--disp,system-ui,sans-serif);padding:12px 18px;cursor:pointer;box-shadow:0 10px 30px -8px rgba(0,0,0,.6)}
+#a2hs.show{display:inline-flex}
+#a2hs-sheet{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.55);padding-bottom:env(safe-area-inset-bottom)}
+#a2hs-sheet.show{display:flex}
+#a2hs-card{background:var(--panel,#111c24);border:1px solid var(--line,#223542);border-bottom:0;border-radius:18px 18px 0 0;max-width:460px;width:100%;padding:22px 20px 30px;color:var(--ink,#e8f1f4);animation:a2up .25s ease}
+@keyframes a2up{from{transform:translateY(20px);opacity:.4}to{transform:none;opacity:1}}
+#a2hs-card h3{margin:0 0 4px;font:600 1.2rem var(--disp,system-ui,sans-serif)}
+#a2hs-card p{margin:0 0 14px;color:var(--dim,#8aa0ab);font-size:.92rem}
+#a2hs-card ol{margin:0;padding-left:22px;line-height:1.8;font-size:.98rem}
+#a2hs-card li b{color:var(--cyan,#4fe3cf)}
+#a2hs-card .si{display:inline-block;width:15px;height:15px;vertical-align:-3px;color:var(--cyan,#4fe3cf)}
+#a2hs-card .x{margin-top:20px;width:100%;appearance:none;border:1px solid var(--line,#223542);background:transparent;color:var(--ink,#e8f1f4);font:600 .95rem var(--disp,system-ui,sans-serif);padding:12px;border-radius:12px;cursor:pointer}
+</style>
+<button id="a2hs" type="button" aria-label="Install this app">&#x2b07; Install app</button>
+<div id="a2hs-sheet" role="dialog" aria-modal="true"><div id="a2hs-card">
+  <h3>Add to your Home Screen</h3>
+  <p>Install this as an app so it opens full screen and works offline.</p>
+  <ol>
+    <li>Tap the <b>Share</b> button <svg class="si" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7"/></svg> at the bottom of Safari.</li>
+    <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+    <li>Tap <b>Add</b> in the top corner. Done.</li>
+  </ol>
+  <button class="x" type="button" id="a2hs-x">Got it</button>
+</div></div>
+<script>
+(function(){
+  var btn=document.getElementById('a2hs'), sheet=document.getElementById('a2hs-sheet'), x=document.getElementById('a2hs-x');
+  if(window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone===true) return;
+  var deferred=null;
+  var isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;btn.classList.add('show');});
+  if(isIOS) btn.classList.add('show');
+  btn.addEventListener('click',function(){
+    if(deferred){deferred.prompt();deferred.userChoice.finally(function(){deferred=null;btn.classList.remove('show');});}
+    else{sheet.classList.add('show');}
+  });
+  x.addEventListener('click',function(){sheet.classList.remove('show');});
+  sheet.addEventListener('click',function(e){if(e.target===sheet)sheet.classList.remove('show');});
+  window.addEventListener('appinstalled',function(){btn.classList.remove('show');sheet.classList.remove('show');});
+})();
+</script>
 </body>
 </html>
