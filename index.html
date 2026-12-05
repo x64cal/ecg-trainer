@@ -89,6 +89,8 @@
       <span>Score <b id="sc-right">0</b>/<span id="sc-total">0</span></span>
       <span>Streak <b id="sc-streak">0</b></span>
       <span id="sc-pct"></span>
+      <span style="margin-left:auto">Mastered <b id="sc-mastered">0</b>/<span id="sc-pool">0</span></span>
+      <button type="button" id="q-reset" title="Clear mastered rhythms" style="appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--dim);font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:999px;cursor:pointer">Reset</button>
     </div>
     <div class="strip"><div id="q-strip"></div><div class="striplabel"><span>II</span><span><b>25 mm/s</b> · 10 mm/mV</span></div></div>
     <p class="q">Which rhythm is this?</p>
@@ -292,7 +294,12 @@
   }
 
   // --- quiz ---
-  let answer = null, answered = false, right = 0, total = 0, streak = 0, hintUsed = false;
+  let answer = null, answered = false, right = 0, total = 0, streak = 0, hintUsed = false, queue = [];
+  const MKEY = "ecg_mastered_v1";
+  const mastered = new Set((() => { try { return JSON.parse(localStorage.getItem(MKEY)) || []; } catch { return []; } })());
+  const saveMastered = () => { try { localStorage.setItem(MKEY, JSON.stringify([...mastered])); } catch {} };
+  const remainingKeys = () => KEYS.filter(k => !mastered.has(k));
+  function syncProgress(){ $("sc-mastered").textContent = KEYS.filter(k => mastered.has(k)).length; $("sc-pool").textContent = KEYS.length; }
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function callMedic(){
     if (hintUsed || answered) return;
@@ -302,19 +309,43 @@
       `<div class="hint"><div class="ava">🚑</div><div><p class="who">Medic on the radio</p><p class="msg">${HINTS[answer]}</p></div></div>`);
   }
   function newQuestion(){
-    answered = false; hintUsed = false; answer = KEYS[Math.floor(Math.random() * KEYS.length)];
+    answered = false; hintUsed = false;
+    // draw without replacement from rhythms not yet mastered; a rhythm you ID
+    // correctly drops out until the deck is cleared
+    if (queue.length === 0) {
+      const rem = remainingKeys();
+      if (rem.length === 0) { showCleared(); syncProgress(); return; }
+      queue = shuffle(rem.slice());
+      if (queue.length > 1 && queue[0] === answer) queue.push(queue.shift());
+    }
+    answer = queue.shift();
     renderQuizStrip(answer);
     const opts = shuffle([answer, ...shuffle(KEYS.filter(k => k !== answer)).slice(0, 3)]);
     $("q-opts").innerHTML = opts.map(k => `<button type="button" class="opt" data-k="${k}">${RHYTHMS[k].name}</button>`).join("");
     $("q-phone").innerHTML = `<div class="phone"><button type="button" id="q-call">📞 Phone a paramedic</button></div>`;
     $("q-call").addEventListener("click", callMedic);
     $("q-verdict").innerHTML = "";
+    syncProgress();
   }
+  function showCleared(){
+    answer = null; anim = null;
+    $("q-opts").innerHTML = ""; $("q-phone").innerHTML = "";
+    $("q-verdict").innerHTML = `<div class="verdict good">
+      <div class="verdict-h">🎉 All rhythms mastered</div>
+      <div class="verdict-b">
+        <p class="note">You correctly ID'd every rhythm in the trainer. That's the whole deck. Reset to run them all again.</p>
+        <button type="button" class="next" id="q-again">Reset deck →</button>
+      </div></div>`;
+    $("q-again").addEventListener("click", resetDeck);
+    $("q-again").focus();
+  }
+  function resetDeck(){ mastered.clear(); saveMastered(); queue = []; answer = null; newQuestion(); }
+  $("q-reset").addEventListener("click", resetDeck);
   $("q-opts").addEventListener("click", e => {
     const b = e.target.closest(".opt"); if (!b || answered) return;
     answered = true; total++;
     const pick = b.dataset.k, ok = pick === answer;
-    if (ok) { right++; streak++; } else streak = 0;
+    if (ok) { right++; streak++; mastered.add(answer); saveMastered(); } else streak = 0;
     document.querySelectorAll(".opt").forEach(o => {
       o.disabled = true;
       if (o.dataset.k === answer) o.classList.add("correct");
@@ -324,6 +355,7 @@
     const call = $("q-call"); if (call && !hintUsed) { call.disabled = true; }
     $("sc-right").textContent = right; $("sc-total").textContent = total; $("sc-streak").textContent = streak;
     $("sc-pct").textContent = total ? Math.round(right / total * 100) + "%" : "";
+    syncProgress();
     const c = RHYTHMS[answer], L = ["Rate","Rhythm","P waves","PR","QRS"];
     $("q-verdict").innerHTML = `<div class="verdict ${ok ? "good" : "bad"}">
       <div class="verdict-h">${ok ? "✓ Correct" : "✗ Not quite"} · ${c.name}</div>
