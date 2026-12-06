@@ -107,7 +107,7 @@
       <button type="button" id="q-reset" title="Clear mastered rhythms" style="appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--dim);font:600 .7rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:999px;cursor:pointer">Reset</button>
     </div>
     <div class="strip"><div id="q-strip"></div><div class="striplabel"><span>II</span><span><b>25 mm/s</b> · 10 mm/mV</span></div></div>
-    <p class="q">Which rhythm is this?</p>
+    <p class="q" id="q-ask">Which rhythm is this?</p>
     <div class="opts" id="q-opts"></div>
     <div id="q-phone"></div>
     <div id="q-verdict"></div>
@@ -322,6 +322,7 @@
     $("q-phone").insertAdjacentHTML("beforeend",
       `<div class="hint"><div class="ava">🚑</div><div><p class="who">Medic on the radio</p><p class="msg">${HINTS[answer]}</p></div></div>`);
   }
+  const ASKS = ["Which rhythm is this?", "What are you looking at on the monitor?", "Interpret this strip.", "Your patient's on the monitor. Name the rhythm.", "What rhythm is this strip showing?", "Read this strip. What's the rhythm?"];
   function newQuestion(){
     answered = false; hintUsed = false;
     // draw without replacement from rhythms not yet mastered; a rhythm you ID
@@ -334,6 +335,7 @@
     }
     answer = queue.shift();
     renderQuizStrip(answer);
+    $("q-ask").textContent = ASKS[Math.floor(Math.random() * ASKS.length)];
     const opts = shuffle([answer, ...shuffle(KEYS.filter(k => k !== answer)).slice(0, 3)]);
     $("q-opts").innerHTML = opts.map(k => `<button type="button" class="opt" data-k="${k}">${RHYTHMS[k].name}</button>`).join("");
     $("q-phone").innerHTML = `<div class="phone"><button type="button" id="q-call">📞 Phone a paramedic</button></div>`;
